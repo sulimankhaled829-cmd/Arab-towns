@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دليل البلدات والبلديات العربية</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #f4f6f9;
+      color: #1e293b;
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.9rem;
+      color: #0f172a;
+    }
+    header p {
+      margin: 0;
+      color: #64748b;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    input, select {
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+    }
+    input { flex: 2; min-width: 220px; }
+    select { flex: 1; min-width: 160px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #fff;
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e2e8f0;
+      transition: transform 0.15s ease;
+    }
+    .card:hover { transform: translateY(-2px); }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      color: #0f172a;
+    }
+    .badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .status {
+      text-align: center;
+      color: #64748b;
+      padding: 32px;
+      font-size: 1.05rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>دليل البلدات العربية</h1>
+      <p>ابحث وتصفح قائمة البلدات والبلديات حسب المنطقة</p>
+    </header>
+
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="ابحث عن اسم بلدة..." />
+      <select id="districtFilter">
+        <option value="">كل المناطق</option>
+        <option value="الشمال">الشمال</option>
+        <option value="المثلث">المثلث</option>
+        <option value="النقب">النقب</option>
+        <option value="الساحل">الساحل</option>
+      </select>
+    </div>
+
+    <div id="status" class="status">جاري تحميل البلدات...</div>
+    <div id="townsGrid" class="grid"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jvthdqfjraqxeizdlipi.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_qPq9310VF0hgL-xJEhaRQA_K8HAzwhr';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allTowns = [];
+    const grid = document.getElementById('townsGrid');
+    const statusEl = document.getElementById('status');
+    const searchInput = document.getElementById('searchInput');
+    const districtFilter = document.getElementById('districtFilter');
+
+    async function loadTowns() {
+      const { data, error } = await db
+        .from('Arab towns')
+        .select('*')
+        .order('Arab towns', { ascending: true });
+
+      if (error) {
+        statusEl.textContent = 'حدث خطأ في الاتصال: ' + error.message;
+        return;
+      }
+
+      allTowns = data || [];
+      renderTowns();
+    }
+
+    function renderTowns() {
+      const query = searchInput.value.trim();
+      const selectedDistrict = districtFilter.value;
+
+      const filtered = allTowns.filter(item => {
+        const townName = item['Arab towns'] || '';
+        const district = item.district || '';
+        const matchesName = townName.includes(query);
+        const matchesDistrict = !selectedDistrict || district === selectedDistrict;
+        return matchesName && matchesDistrict;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'لا توجد بلدات مطابقة لبحثك.';
+        return;
+      }
+
+      statusEl.style.display = 'none';
+      grid.innerHTML = filtered.map(item => `
+        <div class="card">
+          <h3>${item['Arab towns'] || 'بدون اسم'}</h3>
+          ${item.district ? `<span class="badge">${item.district}</span>` : ''}
+        </div>
+      `).join('');
+    }
+
+    searchInput.addEventListener('input', renderTowns);
+    districtFilter.addEventListener('change', renderTowns);
+
+    loadTowns();
+  </script>
+</body>
+</html>
